@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# next
+.next/
+.next_build*/
+out/
+
+# env & secrets
+.env
+.env.*
+!.env.example
+
+# runtime data / logs
+backend/data/
+backend/_logs/
+*.log
+uvicorn_*.log

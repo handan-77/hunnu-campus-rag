@@ -1,0 +1,13 @@
+langchain
+langchain-community
+langgraph
+chromadb
+sentence-transformers
+jsonlines
+python-dotenv
+zhipuai
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+Pillow
+rank-bm25
+jieba
