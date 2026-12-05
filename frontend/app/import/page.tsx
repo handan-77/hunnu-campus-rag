@@ -107,7 +107,7 @@ export default function ImportPage() {
     setErr("");
     setClipMsg("正在切片并向量化…");
     try {
-      const res = await commitImportText(clipText, clipTitle.trim() || "剪贴板文本");
+      const res = await commitImportText(clipText, clipTitle.trim());
       setClipMsg(
         res.duplicated
           ? `该内容已导入过，未重复入库（${res.rows} 条，${res.chunks} 个片段）。`
@@ -244,7 +244,7 @@ export default function ImportPage() {
                       <div className="bh">粘贴文本</div>
                       <input
                         className="inp"
-                        placeholder="给这次导入起个名字（可选，默认「剪贴板文本」）"
+                        placeholder="给这次导入起个名字（可选，默认取正文首行）"
                         value={clipTitle}
                         maxLength={60}
                         onChange={(e) => setClipTitle(e.target.value)}

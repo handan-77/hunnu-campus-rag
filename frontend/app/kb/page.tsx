@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { TopBar } from "@/components/TopBar";
 import { Icon } from "@/components/icons";
-import { getKbSources, getKbStats, type KbSource, type KbStats } from "@/lib/api";
+import { getKbSources, getKbStats, listImportRecords, type ImportRecord, type KbSource, type KbStats } from "@/lib/api";
 
 const TABS = ["全部", "正文已入库", "仅附件入口"] as const;
 type Tab = (typeof TABS)[number];
@@ -26,6 +26,7 @@ const statusTag = (status: string) => {
 
 export default function KbPage() {
   const [stats, setStats] = useState<KbStats | null>(null);
+  const [personalRecords, setPersonalRecords] = useState<ImportRecord[]>([]);
   const [items, setItems] = useState<KbSource[]>([]);
   const [total, setTotal] = useState(0);
   const [tab, setTab] = useState<Tab>("全部");
@@ -40,6 +41,9 @@ export default function KbPage() {
     getKbStats()
       .then(setStats)
       .catch((e) => setErr(e instanceof Error ? e.message : "读取统计失败"));
+    listImportRecords()
+      .then(setPersonalRecords)
+      .catch((e) => setErr(e instanceof Error ? e.message : "读取个人知识库失败"));
   }, []);
 
   const load = useCallback(() => {
@@ -105,6 +109,49 @@ export default function KbPage() {
                 <div className="bar"><i style={{ width: "0%" }} /></div>
               </div>
             </div>
+
+            <section className="block" style={{ marginBottom: 16 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                <div>
+                  <div className="bh">我的个人知识库</div>
+                  <div className="sub">仅你本人可见，与校园公共库隔离；新导入会显示在这里。</div>
+                </div>
+                <Link href="/import" className="op" style={{ textDecoration: "none", whiteSpace: "nowrap" }}>
+                  管理导入 →
+                </Link>
+              </div>
+              <div style={{ marginTop: 8, fontSize: 11, color: "var(--tx2)" }}>
+                共 {personalRecords.length} 次导入 · {personalRecords.reduce((sum, record) => sum + record.chunks, 0)} 个片段
+              </div>
+              {personalRecords.length === 0 ? (
+                <div className="empty">还没有个人导入内容，可从“上传文档”添加。</div>
+              ) : (
+                personalRecords.map((record) => (
+                  <div
+                    key={record.id}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 12,
+                      padding: "10px 0",
+                      borderTop: "1px solid var(--bd2)",
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 12, fontWeight: 600, overflowWrap: "anywhere" }}>{record.filename}</div>
+                      <div className="sub">
+                        {record.source_type === "clipboard" ? "剪贴板" : record.source_type} · {record.rows} 条原文 · {record.chunks} 个片段
+                      </div>
+                    </div>
+                    <div style={{ flexShrink: 0, textAlign: "right", fontSize: 10, color: "var(--tx3)" }}>
+                      <div>{record.created_at}</div>
+                      <span className="tag ok">已入库</span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </section>
 
             <div className="filters">
               <div className="ftabs">
