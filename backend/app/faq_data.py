@@ -123,7 +123,13 @@ def match_faq(question: str) -> dict[str, Any] | None:
     if best is None:
         return None
     score, item = best
-    strong = any(len(k) >= 4 for k in item["keywords"] if k in question)
-    if len([k for k in item["keywords"] if k in question]) >= 2 or strong:
+    hits = [k for k in item["keywords"] if k in question]
+    strong = any(len(k) >= 4 for k in hits)
+    # fact 类条目是确定性事实（如校训），关键词本身足够特异，单个命中即可返回，
+    # 否则「学校的校训是什么？」只命中 2 字短词「校训」会被误判为未命中。
+    # service 类仍需 2 个关键词或 1 个强词，避免「图书馆电子资源检索」误导向开放时间 FAQ。
+    if item.get("kind") == "fact" and hits:
+        return item
+    if len(hits) >= 2 or strong:
         return item
     return None
