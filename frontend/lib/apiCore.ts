@@ -4,7 +4,7 @@
  * 业务代码仍然只 import "@/lib/api"（里面 re-export 全部）。
  */
 
-export const BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://127.0.0.1:8000";
+export const BASE = process.env.NEXT_PUBLIC_API_BASE || "";
 const TOKEN_KEY = "campus_token";
 const USER_KEY = "campus_user";
 
