@@ -67,6 +67,16 @@ docker run -d --name campus-rag -p 7860:7860 -e ZHIPU_API_KEY=<key> \
 - 仓库不要重新 commit 大文件：`.next_build*/`、`backend/data/`（app.db 用户数据）、`_logs/` 已 gitignore，保持排除
 - 主链路 repo 的 `db/chroma.sqlite3` 有本地运行后的未提交改动，部署用远端 main 版本即可
 
+## 8.5 实际部署结果（2026-12-05）
+
+- HF Spaces 路线已确认不可用：创建 Docker Space 返回 `402 Payment Required`，免费 cpu-basic 需 PRO 订阅
+- 改用 **Cloudflare Tunnel 快速隧道**（免费、无账号），把本机 `127.0.0.1:3000` 映射为公网 HTTPS
+- 公网地址：`https://maintain-amended-odds-tubes.trycloudflare.com`（快速隧道地址每次重启都会变）
+- 验收：`/` 307→`/home`、`/login` 200、`/api/health` 返回 `{"status":"ok","engine":"campus_rag","chunks":3650}`；浏览器实测登录页表单与静态资源正常
+- 启动方式：`powershell -ExecutionPolicy Bypass -File tools\start_tunnel.ps1 -Port 3000`（tools 目录在 `D:\01_工作\校园智能助手\tools`，不在本仓库内）
+- 前置条件：本机后端 8000、前端 3000 必须处于运行状态；电脑关机或休眠则公网不可访问
+- 如需固定域名：注册 Cloudflare 账号 + 自有域名，改用 named tunnel（`cloudflared tunnel create/login/route dns`）
+
 ## 9. 部署完成后待办
 
 - 把公网地址告诉用户（发同学用）
