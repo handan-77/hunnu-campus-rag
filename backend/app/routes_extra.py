@@ -383,68 +383,9 @@ def global_search(q: str, user: dict = Depends(current_user)):
 
 # ---------------------------------------------------------------- FAQ / 兜底引导
 
-FAQ_ITEMS: list[dict] = [
-    {
-        "q": "图书馆开放时间和续借规则是什么？",
-        "a": "服务页演示数据：开放时间 07:30-22:30；每册可续借 1 次，延长 30 天。",
-        "href": "/services/library",
-        "kind": "service",
-    },
-    {
-        "q": "校园卡余额不足怎么办？",
-        "a": "服务页演示数据：余额低于 ¥20 时建议充值；丢失可挂失、补办。",
-        "href": "/services/campuscard",
-        "kind": "service",
-    },
-    {
-        "q": "宿舍水电或设施坏了怎么报修？",
-        "a": "进入报修服务提交工单，提交后可在工单区跟踪进度。",
-        "href": "/services/repair",
-        "kind": "service",
-    },
-    {
-        "q": "快递在哪里取？",
-        "a": "服务页演示数据：驿站位于二食堂旁，可在快递代收取件。",
-        "href": "/services/express",
-        "kind": "service",
-    },
-    {
-        "q": "考试要带什么？",
-        "a": "服务页演示数据：请携带学生证与校园卡，提前 15 分钟入场。",
-        "href": "/services/exams",
-        "kind": "service",
-    },
-    {
-        "q": "怎么查询课表和考试成绩？",
-        "a": "课表与成绩已在校园服务页可查；具体制度条款建议在 AI 对话中提问，由知识库给出引用来源。",
-        "href": "/services/timetable",
-        "kind": "service",
-    },
-    {
-        "q": "奖学金评定标准在哪里查？",
-        "a": "建议在 AI 对话中提问「奖学金评定标准」，回答会附可追溯的原文引用。",
-        "href": "/chat",
-        "kind": "guide",
-    },
-    {
-        "q": "户口迁移、档案转接怎么问？",
-        "a": "建议补充年级、校区和年份后再提问，例如「2025级研究生户口迁移要求」。",
-        "href": "/chat",
-        "kind": "guide",
-    },
-    {
-        "q": "宿舍/食堂/校园网问题怎么问更准？",
-        "a": "带上具体地点或业务名（如「二食堂」「校园网缴费」），命中率更高。",
-        "href": "/chat",
-        "kind": "guide",
-    },
-    {
-        "q": "知识库里没有答案怎么办？",
-        "a": "系统会明确说明资料不足。可换关键词重试，或到导入页把自有资料加入个人知识库。",
-        "href": "/import",
-        "kind": "guide",
-    },
-]
+from .faq_data import public_items as _faq_public_items
+
+FAQ_ITEMS: list[dict] = _faq_public_items()
 
 
 @router.get("/faq")

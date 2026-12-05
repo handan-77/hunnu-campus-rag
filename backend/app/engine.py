@@ -145,9 +145,17 @@ def _payload(result: dict, started: float, require_citation: bool, state: dict) 
 
     kept = len(sources)
     personal_count = sum(1 for item in sources if item.get("source_type") == "personal")
+    cite_status = result.get("citation_status", "")
+    evidence = result.get("evidence_status", "")
     if kept:
         extra = f"（个人库 {personal_count} 条）" if personal_count else ""
-        meta = f"已检索 {total} 条 · 采信 {kept} 条{extra} · 引用校验通过 · 用时 {elapsed_ms}ms"
+        # 如实反映引用校验状态，避免"答非所问却显示校验通过"的误导（P0-1）
+        cite_note = "引用校验通过"
+        if cite_status in ("missing", "invalid"):
+            cite_note = "引用校验未通过·已用原文摘录"
+        meta = f"已检索 {total} 条 · 采信 {kept} 条{extra} · {cite_note} · 用时 {elapsed_ms}ms"
+    elif evidence == "none" and any("主题不符" in step for step in thinking_steps):
+        meta = f"已检索 {total} 条 · 主题不符已拒答 · 用时 {elapsed_ms}ms"
     else:
         meta = f"已检索 {total} 条 · 采信 0 条 · 未达采信阈值 · 用时 {elapsed_ms}ms"
 
@@ -168,6 +176,33 @@ def _payload(result: dict, started: float, require_citation: bool, state: dict) 
     }
 
 
+def _faq_result(question: str, started: float) -> dict | None:
+    """P1-3：服务类 FAQ 命中时直接返回现成答案（无需检索/模型）。
+
+    FAQ 与知识库是两套来源；「图书馆开放时间」这类问题知识库没有制度条目，
+    但 FAQ 有确定答案。命中即秒回并带上服务页链接，避免误判为「证据不足」。
+    """
+    from .faq_data import match_faq
+
+    item = match_faq(question)
+    if not item:
+        return None
+    elapsed_ms = int((time.perf_counter() - started) * 1000)
+    answer = item["a"]
+    if item.get("href"):
+        answer += f"\n\n更多信息：[查看校园服务页]({item['href']})"
+    return {
+        "answer": answer,
+        "cites": [],
+        "sources": [],
+        "meta": f"服务信息 · 来自校园服务页 · 用时 {elapsed_ms}ms",
+        "found": True,
+        "latency_ms": elapsed_ms,
+        "thinking_steps": ["命中服务类 FAQ，直接返回服务页信息"],
+        "faq_href": item.get("href", ""),
+    }
+
+
 def ask(
     question: str,
     *,
@@ -178,10 +213,13 @@ def ask(
     refuse_without_source: bool = True,
     extra_sources: list[dict] | None = None,
 ) -> dict:
+    started = time.perf_counter()
+    faq = _faq_result(question, started)
+    if faq is not None:
+        return faq
     ensure_ready()
     import agent_graph
 
-    started = time.perf_counter()
     state = _state(question, history, profile, deep_think, extra_sources)
     state["_refuse_without_source"] = refuse_without_source
 
@@ -232,10 +270,21 @@ def ask_stream(
     增量推送的是 **原始文本**（[S1] 形式），前端收到完整答案后再按 cite 高亮，
     避免边流边替换造成闪烁。
     """
+    started = time.perf_counter()
+    # P1-3：服务类 FAQ 命中时走快速通道，仍模拟流式回调让前端体验一致
+    faq = _faq_result(question, started)
+    if faq is not None:
+        if on_stage:
+            on_stage("命中服务信息")
+        if on_sources:
+            on_sources([], faq["thinking_steps"])
+        if on_delta:
+            on_delta(faq["answer"])
+        return faq
+
     ensure_ready()
     import agent_graph
 
-    started = time.perf_counter()
     state = _state(question, history, profile, deep_think, extra_sources)
     state["_refuse_without_source"] = refuse_without_source
 
