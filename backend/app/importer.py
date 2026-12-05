@@ -418,9 +418,16 @@ def parse(raw: bytes, filename: str, source_type: str | None = "auto") -> ParseR
         rows, columns, warnings = parse_markdown(text)
     else:
         rows, columns, warnings = parse_chat_text(text)
+        # 纯文本里「· 招募人数：15人」这类行会被误判成聊天发言，
+        # 导致没有冒号的开头段落被整段丢弃；识别出的内容不足原文一半时改按段落切分。
+        if rows:
+            captured = sum(len(row["text"]) + len(row["speaker"]) for row in rows)
+            meaningful = len(re.sub(r"\s+", "", text))
+            if meaningful and captured < meaningful * 0.6:
+                rows = []
         if not rows:
             rows, columns = parse_plain_text(text)
-            warnings = ["未识别到聊天时间戳，已按纯文本段落切分"]
+            warnings = ["未识别到完整聊天结构，已按纯文本段落切分"]
 
     if not rows:
         raise ParseError(

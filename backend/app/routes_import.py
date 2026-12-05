@@ -180,7 +180,12 @@ async def import_text(
 ):
     """剪贴板 / 手动粘贴文本导入：与文件导入同一套解析-切片-向量化链路。"""
     text = (payload.get("text") or "").strip()
-    title = importer.safe_name(payload.get("title") or "剪贴板文本")
+    raw_title = (payload.get("title") or "").strip()
+    if raw_title:
+        title = importer.safe_name(raw_title)
+    else:
+        first_line = next((line.strip(" ·•#\t") for line in text.splitlines() if line.strip()), "")
+        title = first_line[:30] or "剪贴板文本"
     if not text:
         raise HTTPException(status_code=400, detail="文本内容为空，请先粘贴聊天记录或笔记")
     if len(text) > 500_000:
