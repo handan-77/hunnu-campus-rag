@@ -161,3 +161,17 @@
   - 外星人 → 干净拒答 ✅
 - **唯一残留 FAIL：校训**——「学校的校训是什么？」只命中 2 字短词，FAQ 不匹配而走了拒答。已在 `faq_data.py` 放宽 fact 类单关键词命中，本地验证 4 种问法全命中、奖学金/外星人不误触发，pytest 14 passed，提交 `d632161` 已推送。
 - **待办**：部署 agent 拉取 `d632161` 重部署后，校训项即可转 PASS，达成 49/49。测试脚本 `_e2e_test3.py` / `_diag3.py` 已按新预期更新。
+
+---
+
+## 七、最终验收：49/49 全绿（2026-12-07 21:30）
+
+- **地址**：https://particles-create-std-transform.trycloudflare.com（第三次重建隧道；前两个地址 instructors-men-gray-awesome 等 因 trycloudflare 免费隧道重启即失效而作废，实测报 ERR_TUNNEL_CONNECTION_FAILED，属隧道进程死亡，非代码问题）
+- **结果**：`_e2e_test5.py` 全量 **TOTAL=49 PASS=49 FAIL=0**（耗时 238s，health 200 / chunks=3650）
+- 关键质量项终验：
+  - 校训 →「湖南师范大学的校训是「仁爱精勤」」✅（faq_data fact 匹配修复已部署）
+  - 图书馆开放 → 07:30-22:30 ✅（FAQ 快速通道）
+  - 转专业 → 干净拒答，不再答成招聘要求 ✅
+  - 引用溯源 → sources=3, cites=S1/S2/S3 ✅
+- **验收结论：本报告第三章 3 个质量问题全部闭环，公网部署达到验收标准。**
+- 遗留提示：trycloudflare 临时隧道随 cloudflared 进程存活，重启即换地址，正式演示建议云服务器 + 固定域名。

@@ -64,6 +64,52 @@ export function loginWithCode(account: string, code: string) {
   });
 }
 
+/* ---------- 手机号 + 腾讯云短信（注册后发现金密码登录） ---------- */
+
+export type SmsSendResult = {
+  ok: boolean;
+  demo: boolean;
+  expires_in: number;
+  registered: boolean;
+  dev_code?: string;
+};
+
+export function sendSmsCode(phone: string, purpose: "register" | "login" = "register") {
+  return request<SmsSendResult>("/api/auth/sms/send", jsonBody({ phone, purpose }), true);
+}
+
+export type SmsRegisterBody = {
+  phone: string;
+  code: string;
+  password: string;
+  name: string;
+  college: string;
+  grade: string;
+  student_id: string;
+};
+
+export function registerWithSms(body: SmsRegisterBody) {
+  return request<{ token: string; user: User }>(
+    "/api/auth/sms/register",
+    jsonBody(body),
+    true
+  ).then((data) => {
+    setSession(data.token, data.user);
+    return data.user;
+  });
+}
+
+export function loginWithSms(phone: string, password: string) {
+  return request<{ token: string; user: User }>(
+    "/api/auth/sms/login",
+    jsonBody({ phone, password }),
+    true
+  ).then((data) => {
+    setSession(data.token, data.user);
+    return data.user;
+  });
+}
+
 export function getMe() {
   return request<{ user: User }>("/api/auth/me").then((data) => {
     setCachedUser(data.user);

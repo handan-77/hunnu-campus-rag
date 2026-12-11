@@ -134,8 +134,19 @@ create table if not exists login_codes (
     code text not null,
     attempts integer default 0,
     expires_at text not null,
+    created_at text not null,
+    purpose text default 'login',
+    sent_at text default ''
+);
+
+create table if not exists sms_send_log (
+    id integer primary key autoincrement,
+    phone text not null,
+    purpose text not null,
+    day text not null,
     created_at text not null
 );
+create index if not exists idx_sms_send_log on sms_send_log(phone, purpose, day);
 
 create index if not exists idx_messages_conversation on messages(conversation_id);
 create index if not exists idx_conversations_user on conversations(user_id);
@@ -191,10 +202,20 @@ def init_db() -> None:
             ("messages", "feedback", "text default ''"),
             ("users", "avatar", "text default ''"),
             ("oauth_config", "client_secret", "text default ''"),
+            # 手机号注册：users 加 phone（默认空，老用户不受影响）
+            ("users", "phone", "text default ''"),
+            # 验证码表区分用途（注册/登录）+ 上次发送时间（防刷）
+            ("login_codes", "purpose", "text default 'login'"),
+            ("login_codes", "sent_at", "text default ''"),
         ]:
             cols = [r[1] for r in connection.execute(f"pragma table_info({table})")]
             if column not in cols:
                 connection.execute(f"alter table {table} add column {column} {decl}")
+        # 手机号唯一索引：SQLite 的 NULL/空串不参与唯一约束逐一排查——
+        # 只对非空手机号建唯一索引，避免老用户空值冲突。
+        connection.execute(
+            "create unique index if not exists idx_users_phone on users(phone) where phone <> ''"
+        )
         # OAuth 开关种子：默认全部关闭，不伪造平台能力
         for provider, note in [
             ("wechat", "需要微信公众号/开放平台 appid+secret 并配置回调域名后方可启用"),

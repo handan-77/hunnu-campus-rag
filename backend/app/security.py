@@ -65,6 +65,7 @@ def user_payload(row) -> dict:
         "grade": row["grade"] or "",
         "student_id": row["student_id"] or "",
         "email": row["email"] or "",
+        "phone": (row["phone"] or "") if "phone" in keys else "",
         "avatar_text": (row["name"] or row["username"] or "?")[:1],
         # 自定义头像（data URL 或外链）；为空时前端回退到 avatar_text 首字
         "avatar": (row["avatar"] or "") if "avatar" in keys else "",
