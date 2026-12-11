@@ -110,6 +110,52 @@ export function loginWithSms(phone: string, password: string) {
   });
 }
 
+/* ---------- 邮箱 + SMTP 验证码（注册后邮箱密码登录） ---------- */
+
+export type EmailSendResult = {
+  ok: boolean;
+  demo: boolean;
+  expires_in: number;
+  registered: boolean;
+  dev_code?: string;
+};
+
+export function sendEmailCode(email: string, purpose: "register" | "login" = "register") {
+  return request<EmailSendResult>("/api/auth/email/send", jsonBody({ email, purpose }), true);
+}
+
+export type EmailRegisterBody = {
+  email: string;
+  code: string;
+  password: string;
+  name: string;
+  college: string;
+  grade: string;
+  student_id: string;
+};
+
+export function registerWithEmail(body: EmailRegisterBody) {
+  return request<{ token: string; user: User }>(
+    "/api/auth/email/register",
+    jsonBody(body),
+    true
+  ).then((data) => {
+    setSession(data.token, data.user);
+    return data.user;
+  });
+}
+
+export function loginWithEmail(email: string, password: string) {
+  return request<{ token: string; user: User }>(
+    "/api/auth/email/login",
+    jsonBody({ email, password }),
+    true
+  ).then((data) => {
+    setSession(data.token, data.user);
+    return data.user;
+  });
+}
+
 export function getMe() {
   return request<{ user: User }>("/api/auth/me").then((data) => {
     setCachedUser(data.user);

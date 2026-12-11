@@ -148,6 +148,15 @@ create table if not exists sms_send_log (
 );
 create index if not exists idx_sms_send_log on sms_send_log(phone, purpose, day);
 
+create table if not exists email_send_log (
+    id integer primary key autoincrement,
+    email text not null,
+    purpose text not null,
+    day text not null,
+    created_at text not null
+);
+create index if not exists idx_email_send_log on email_send_log(email, purpose, day);
+
 create index if not exists idx_messages_conversation on messages(conversation_id);
 create index if not exists idx_conversations_user on conversations(user_id);
 create index if not exists idx_personal_chunks_user on personal_chunks(user_id);
@@ -216,6 +225,14 @@ def init_db() -> None:
         connection.execute(
             "create unique index if not exists idx_users_phone on users(phone) where phone <> ''"
         )
+        # 邮箱唯一索引（非空）：邮箱注册账号以邮箱为登录名。
+        # 历史库可能已有重复/占位邮箱，建索引失败时降级为路由层校验，避免启动崩溃。
+        try:
+            connection.execute(
+                "create unique index if not exists idx_users_email on users(email) where email <> ''"
+            )
+        except sqlite3.IntegrityError:
+            pass
         # OAuth 开关种子：默认全部关闭，不伪造平台能力
         for provider, note in [
             ("wechat", "需要微信公众号/开放平台 appid+secret 并配置回调域名后方可启用"),

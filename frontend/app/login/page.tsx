@@ -7,22 +7,23 @@ import { BrandMark } from "@/components/BrandMark";
 import { Icon } from "@/components/icons";
 import {
   getToken, getOAuthConfig, login, loginWithCode, oauthCallback, oauthStart, register,
-  requestLoginCode, sendSmsCode, registerWithSms, loginWithSms,
+  requestLoginCode, sendEmailCode, registerWithEmail, loginWithEmail,
   type OAuthProvider, type User,
 } from "@/lib/api";
 
-type Tab = "email" | "sid" | "code" | "phone";
+type Tab = "mail" | "email" | "sid" | "code";
 type Mode = "login" | "register";
 
 const OAUTH_NAME: Record<string, string> = { wechat: "微信", qq: "QQ" };
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function LoginPage() {
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>("email");
+  const [tab, setTab] = useState<Tab>("mail");
   const [mode, setMode] = useState<Mode>("login");
   const [agree, setAgree] = useState(true);
 
-  /* 邮箱 / 学号登录注册 */
+  /* 邮箱 / 学号登录注册（原有） */
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -37,18 +38,18 @@ export default function LoginPage() {
   const [countdown, setCountdown] = useState(0);
   const [willCreate, setWillCreate] = useState(false);
 
-  /* 手机号注册/登录（新增，独立的验证码与倒计时） */
-  const [phone, setPhone] = useState("");
-  const [phoneCode, setPhoneCode] = useState("");
-  const [phoneCodeSent, setPhoneCodeSent] = useState(false);
-  const [phoneDevCode, setPhoneDevCode] = useState("");
-  const [phoneCountdown, setPhoneCountdown] = useState(0);
-  const [phoneRegistered, setPhoneRegistered] = useState(false);
-  const [phoneName, setPhoneName] = useState("");
-  const [phoneCollege, setPhoneCollege] = useState("");
-  const [phoneGrade, setPhoneGrade] = useState("");
-  const [phoneStudentId, setPhoneStudentId] = useState("");
-  const [phonePassword, setPhonePassword] = useState("");
+  /* 邮箱验证码注册/登录（独立验证码与倒计时） */
+  const [mailEmail, setMailEmail] = useState("");
+  const [mailCode, setMailCode] = useState("");
+  const [mailCodeSent, setMailCodeSent] = useState(false);
+  const [mailDevCode, setMailDevCode] = useState("");
+  const [mailCountdown, setMailCountdown] = useState(0);
+  const [mailRegistered, setMailRegistered] = useState(false);
+  const [mailName, setMailName] = useState("");
+  const [mailCollege, setMailCollege] = useState("");
+  const [mailGrade, setMailGrade] = useState("");
+  const [mailStudentId, setMailStudentId] = useState("");
+  const [mailPassword, setMailPassword] = useState("");
 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -61,10 +62,10 @@ export default function LoginPage() {
   }, [countdown]);
 
   useEffect(() => {
-    if (phoneCountdown <= 0) return;
-    const t = window.setTimeout(() => setPhoneCountdown((c) => c - 1), 1000);
+    if (mailCountdown <= 0) return;
+    const t = window.setTimeout(() => setMailCountdown((c) => c - 1), 1000);
     return () => window.clearTimeout(t);
-  }, [phoneCountdown]);
+  }, [mailCountdown]);
 
   useEffect(() => {
     if (getToken()) {
@@ -87,18 +88,13 @@ export default function LoginPage() {
   }, [router]);
 
   const oauthBy = (p: string) => oauth.find((o) => o.provider === p);
-  const oauthTag = (p: string) => {
-    const o = oauthBy(p);
-    if (o?.enabled && o.client_id) return o.has_secret ? "" : "待配密钥";
-    return p === "wechat" ? "需配置" : "需审核";
-  };
 
   const oauthLogin = async (p: "wechat" | "qq") => {
     setErr("");
     const label = OAUTH_NAME[p];
     const o = oauthBy(p);
     if (!o?.enabled || !o.client_id) {
-      setErr(`${label}登录暂未开放：${o?.note ?? "平台应用未配置"}。配置后即可直接使用，当前请用手机号或账号密码登录。`);
+      setErr(`${label}登录暂未开放：${o?.note ?? "平台应用未配置"}。配置后即可直接使用，当前请用邮箱或账号密码登录。`);
       return;
     }
     if (!o.has_secret) {
@@ -109,13 +105,13 @@ export default function LoginPage() {
       const { authorize_url } = await oauthStart(p);
       window.location.href = authorize_url;
     } catch (e) {
-      setErr(e instanceof Error ? e.message : `${label}登录暂不可用，请使用手机号或账号密码登录`);
+      setErr(e instanceof Error ? e.message : `${label}登录暂不可用，请使用邮箱或账号密码登录`);
     }
   };
 
   const switchTab = (t: Tab) => {
     setTab(t);
-    if (t !== "phone") setMode("login");
+    if (t !== "mail") setMode("login");
     setErr("");
   };
 
@@ -126,30 +122,30 @@ export default function LoginPage() {
       return;
     }
 
-    /* ---------- 手机号 ---------- */
-    if (tab === "phone") {
-      const digits = phone.replace(/\D/g, "");
-      if (!/^1[3-9]\d{9}$/.test(digits)) {
-        setErr("请输入 11 位中国大陆手机号");
+    /* ---------- 邮箱验证码 ---------- */
+    if (tab === "mail") {
+      const em = mailEmail.trim().toLowerCase();
+      if (!EMAIL_RE.test(em)) {
+        setErr("请输入有效的邮箱地址");
         return;
       }
       if (mode === "register") {
-        if (!phoneCode.trim()) { setErr("请填写短信验证码"); return; }
-        if (!phoneName.trim() || !phoneCollege.trim() || !phoneGrade.trim() || !phoneStudentId.trim()) {
+        if (!mailCode.trim()) { setErr("请填写邮箱验证码"); return; }
+        if (!mailName.trim() || !mailCollege.trim() || !mailGrade.trim() || !mailStudentId.trim()) {
           setErr("请填写姓名、学院、年级与学号");
           return;
         }
-        if (!phonePassword) { setErr("请设置登录密码（至少 6 位）"); return; }
+        if (mailPassword.length < 6) { setErr("请设置登录密码（至少 6 位）"); return; }
         setBusy(true);
         try {
-          await registerWithSms({
-            phone: digits,
-            code: phoneCode.trim(),
-            password: phonePassword,
-            name: phoneName.trim(),
-            college: phoneCollege.trim(),
-            grade: phoneGrade.trim(),
-            student_id: phoneStudentId.trim(),
+          await registerWithEmail({
+            email: em,
+            code: mailCode.trim(),
+            password: mailPassword,
+            name: mailName.trim(),
+            college: mailCollege.trim(),
+            grade: mailGrade.trim(),
+            student_id: mailStudentId.trim(),
           });
           sessionStorage.setItem("campus_just_created", "1");
           router.replace("/home");
@@ -160,11 +156,11 @@ export default function LoginPage() {
         }
         return;
       }
-      // 手机号 + 密码登录
-      if (!phonePassword) { setErr("请输入密码"); return; }
+      // 邮箱 + 密码登录
+      if (!mailPassword) { setErr("请输入密码"); return; }
       setBusy(true);
       try {
-        await loginWithSms(digits, phonePassword);
+        await loginWithEmail(em, mailPassword);
         router.replace("/home");
       } catch (e) {
         setErr(e instanceof Error ? e.message : "登录失败，请稍后重试");
@@ -215,7 +211,7 @@ export default function LoginPage() {
     }
   };
 
-  /** 学号/邮箱 验证码 */
+  /** 学号/邮箱 验证码（原有） */
   const sendCode = async () => {
     setErr("");
     const acc = username.trim();
@@ -235,33 +231,33 @@ export default function LoginPage() {
     }
   };
 
-  /** 手机号验证码 */
-  const sendPhoneCode = async () => {
+  /** 邮箱验证码 */
+  const sendMailCode = async () => {
     setErr("");
-    const digits = phone.replace(/\D/g, "");
-    if (!/^1[3-9]\d{9}$/.test(digits)) { setErr("请输入 11 位中国大陆手机号"); return; }
+    const em = mailEmail.trim().toLowerCase();
+    if (!EMAIL_RE.test(em)) { setErr("请输入有效的邮箱地址"); return; }
     setBusy(true);
     try {
-      const res = await sendSmsCode(digits, "register");
-      setPhoneCodeSent(true);
-      setPhoneCountdown(60);
-      setPhoneRegistered(res.registered);
-      setPhoneDevCode(res.dev_code ?? "");
-      if (res.dev_code) setPhoneCode(res.dev_code);
+      const res = await sendEmailCode(em, "register");
+      setMailCodeSent(true);
+      setMailCountdown(60);
+      setMailRegistered(res.registered);
+      setMailDevCode(res.dev_code ?? "");
+      if (res.dev_code) setMailCode(res.dev_code);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "短信发送失败");
+      setErr(e instanceof Error ? e.message : "邮件发送失败，请稍后重试");
     } finally {
       setBusy(false);
     }
   };
 
-  const title = tab === "phone"
-    ? (mode === "register" ? "手机号注册" : "手机号登录")
+  const title = tab === "mail"
+    ? (mode === "register" ? "邮箱注册" : "邮箱登录")
     : tab === "code" ? "验证码登录" : mode === "login" ? "登录" : "注册";
-  const subtitle = tab === "phone"
+  const subtitle = tab === "mail"
     ? (mode === "register"
-      ? "手机号接收验证码完成注册，注册后即可用手机号和密码登录。"
-      : "用注册时的手机号与密码登录，数据仅你本人可见。")
+      ? "邮箱接收验证码完成注册，注册后即可用邮箱和密码登录。"
+      : "用注册时的邮箱与密码登录，数据仅你本人可见。")
     : tab === "code"
     ? "用学号或校园邮箱接收 6 位验证码，未注册将自动创建账号。"
     : mode === "login"
@@ -317,36 +313,36 @@ export default function LoginPage() {
           <div className="s">{subtitle}</div>
 
           <div className="tabs">
-            <a className={tab === "phone" ? "on" : ""} onClick={() => switchTab("phone")}>手机号</a>
+            <a className={tab === "mail" ? "on" : ""} onClick={() => switchTab("mail")}>邮箱验证</a>
             <a className={tab === "email" ? "on" : ""} onClick={() => switchTab("email")}>邮箱登录</a>
             <a className={tab === "sid" ? "on" : ""} onClick={() => switchTab("sid")}>学号密码</a>
             <a className={tab === "code" ? "on" : ""} onClick={() => switchTab("code")}>验证码登录</a>
           </div>
 
-          {/* ============ 手机号注册/登录 ============ */}
-          {tab === "phone" && (
+          {/* ============ 邮箱验证码注册/登录 ============ */}
+          {tab === "mail" && (
             <>
-              <div className="lbl">手机号</div>
+              <div className="lbl">邮箱地址</div>
               <div className="inp">
-                <Icon name="user" className="i" />
+                <Icon name="mail" className="i" />
                 <input
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 11))}
-                  placeholder="11 位手机号"
-                  inputMode="numeric"
-                  autoComplete="tel"
+                  value={mailEmail}
+                  onChange={(e) => setMailEmail(e.target.value.trim().slice(0, 120))}
+                  placeholder="name@example.com"
+                  type="email"
+                  autoComplete="email"
                 />
               </div>
 
               {mode === "register" && (
                 <>
-                  <div className="lbl">短信验证码</div>
+                  <div className="lbl">邮箱验证码</div>
                   <div style={{ display: "flex", gap: 8 }}>
                     <div className="inp" style={{ flex: 1 }}>
                       <Icon name="key" className="i" />
                       <input
-                        value={phoneCode}
-                        onChange={(e) => setPhoneCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                        value={mailCode}
+                        onChange={(e) => setMailCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                         placeholder="6 位数字"
                         inputMode="numeric"
                         onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
@@ -355,31 +351,31 @@ export default function LoginPage() {
                     <button
                       className="btn ghost"
                       style={{ whiteSpace: "nowrap", minWidth: 104 }}
-                      onClick={sendPhoneCode}
-                      disabled={busy || phoneCountdown > 0}
+                      onClick={sendMailCode}
+                      disabled={busy || mailCountdown > 0}
                     >
-                      {phoneCountdown > 0 ? `${phoneCountdown}s 后重发` : phoneCodeSent ? "重新获取" : "获取验证码"}
+                      {mailCountdown > 0 ? `${mailCountdown}s 后重发` : mailCodeSent ? "重新获取" : "获取验证码"}
                     </button>
                   </div>
-                  {phoneDevCode && (
+                  {mailDevCode && (
                     <div style={{ marginTop: 8, fontSize: 11, lineHeight: 1.7, color: "var(--tx2)", background: "var(--bg2, #faf8f5)", border: "1px dashed var(--bd)", borderRadius: 8, padding: "8px 10px" }}>
-                      演示模式：未接入短信通道，验证码已自动填入为 <b style={{ color: "var(--red)" }}>{phoneDevCode}</b>。配置腾讯云 SMS 后将真实下发，此处不再显示。
+                      演示模式：未配置邮箱 SMTP，验证码已自动填入为 <b style={{ color: "var(--red)" }}>{mailDevCode}</b>。按 EMAIL_SETUP.md 配好邮箱授权码后将真实发邮件，此处不再显示。
                     </div>
                   )}
-                  {phoneRegistered && (
+                  {mailRegistered && (
                     <div style={{ marginTop: 6, fontSize: 11, color: "var(--am, #b8860b)" }}>
-                      该手机号已注册，请切换到「手机号登录」或直接填写密码。
+                      该邮箱已注册，请切换到「邮箱登录」或直接填写密码。
                     </div>
                   )}
 
                   <div className="lbl">姓名</div>
-                  <div className="inp"><Icon name="user" className="i" /><input value={phoneName} onChange={(e) => setPhoneName(e.target.value)} placeholder="陈同学" /></div>
+                  <div className="inp"><Icon name="user" className="i" /><input value={mailName} onChange={(e) => setMailName(e.target.value)} placeholder="陈同学" /></div>
                   <div className="lbl">学院</div>
-                  <div className="inp"><Icon name="book" className="i" /><input value={phoneCollege} onChange={(e) => setPhoneCollege(e.target.value)} placeholder="信息科学与工程学院" /></div>
+                  <div className="inp"><Icon name="book" className="i" /><input value={mailCollege} onChange={(e) => setMailCollege(e.target.value)} placeholder="信息科学与工程学院" /></div>
                   <div className="lbl">年级</div>
-                  <div className="inp"><Icon name="cal" className="i" /><input value={phoneGrade} onChange={(e) => setPhoneGrade(e.target.value)} placeholder="2025 级" /></div>
+                  <div className="inp"><Icon name="cal" className="i" /><input value={mailGrade} onChange={(e) => setMailGrade(e.target.value)} placeholder="2025 级" /></div>
                   <div className="lbl">学号</div>
-                  <div className="inp"><Icon name="id" className="i" /><input value={phoneStudentId} onChange={(e) => setPhoneStudentId(e.target.value)} placeholder="2025123456" /></div>
+                  <div className="inp"><Icon name="id" className="i" /><input value={mailStudentId} onChange={(e) => setMailStudentId(e.target.value)} placeholder="2025123456" /></div>
                 </>
               )}
 
@@ -388,8 +384,8 @@ export default function LoginPage() {
                 <Icon name="key" className="i" />
                 <input
                   type="password"
-                  value={phonePassword}
-                  onChange={(e) => setPhonePassword(e.target.value)}
+                  value={mailPassword}
+                  onChange={(e) => setMailPassword(e.target.value)}
                   placeholder={mode === "register" ? "至少 6 位，注册后用于登录" : "注册时设置的密码"}
                   autoComplete={mode === "login" ? "current-password" : "new-password"}
                   onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
@@ -398,8 +394,8 @@ export default function LoginPage() {
 
               <div style={{ marginTop: 10, fontSize: 11, color: "var(--tx3)", lineHeight: 1.7 }}>
                 {mode === "register"
-                  ? "注册成功后，下次用手机号 + 密码即可登录；验证码仅用于验证手机号归属。"
-                  : "忘记密码？请联系管理员重置，或用学号/邮箱验证码登录。"}
+                  ? "注册成功后，下次用邮箱 + 密码即可登录；验证码仅用于验证邮箱归属。"
+                  : "忘记密码？请用「邮箱登录」下的验证码方式，或联系管理员重置。"}
               </div>
             </>
           )}
@@ -432,7 +428,7 @@ export default function LoginPage() {
           )}
 
           {/* ============ 邮箱 / 学号 密码登录注册（原有） ============ */}
-          {tab !== "code" && tab !== "phone" && (
+          {tab !== "code" && tab !== "mail" && (
             <>
               <div className="lbl">{tab === "email" ? "校园邮箱" : "学号"}</div>
               <div className="inp">
@@ -462,15 +458,15 @@ export default function LoginPage() {
           {err && <div className="formerr" role="alert">{err}</div>}
 
           <button className="btn go" onClick={submit} disabled={busy}>
-            {busy ? "请稍候…" : tab === "phone" ? (mode === "register" ? "注册并登录" : "登录") : tab === "code" ? "验证码登录" : mode === "login" ? "登录" : "注册并登录"}
+            {busy ? "请稍候…" : tab === "mail" ? (mode === "register" ? "注册并登录" : "登录") : tab === "code" ? "验证码登录" : mode === "login" ? "登录" : "注册并登录"}
           </button>
 
-          {tab === "phone" && (
+          {tab === "mail" && (
             <div style={{ marginTop: 10, fontSize: 11, color: "var(--tx3)", lineHeight: 1.7 }}>
               {mode === "register" ? (
-                <>已有账号？<a onClick={() => { setMode("login"); setErr(""); }} style={{ color: "var(--red)" }}>手机号登录 →</a></>
+                <>已有账号？<a onClick={() => { setMode("login"); setErr(""); }} style={{ color: "var(--red)" }}>邮箱登录 →</a></>
               ) : (
-                <>没有账号？<a onClick={() => { setMode("register"); setErr(""); }} style={{ color: "var(--red)" }}>手机号注册 →</a></>
+                <>没有账号？<a onClick={() => { setMode("register"); setErr(""); }} style={{ color: "var(--red)" }}>邮箱注册 →</a></>
               )}
             </div>
           )}
@@ -490,7 +486,7 @@ export default function LoginPage() {
             })}
           </div>
           <div style={{ marginTop: 8, fontSize: 10.5, color: "var(--tx3)", lineHeight: 1.7 }}>
-            微信 / QQ 官方扫码登录需企业主体资质（营业执照 + 认证费）。本项目为校园学习项目，暂未接入，请使用上方手机号或账号密码登录。
+            微信 / QQ 官方扫码登录需企业主体资质（营业执照 + 认证费）。本项目为校园学习项目，暂未接入，请使用上方邮箱或账号密码登录。
           </div>
 
           <div className="agree">
@@ -502,7 +498,7 @@ export default function LoginPage() {
             {tab === "code" ? (
               <><span style={{ margin: "0 6px" }}>·</span><Link href="/home" style={{ color: "var(--red)" }}>以游客身份体验 →</Link></>
             ) : mode === "login" ? (
-              <>没有账号？<a onClick={() => { switchTab("phone"); setMode("register"); }} style={{ color: "var(--red)" }}>手机号注册 →</a><span style={{ margin: "0 6px" }}>·</span><Link href="/home" style={{ color: "var(--red)" }}>以游客身份体验 →</Link></>
+              <>没有账号？<a onClick={() => { switchTab("mail"); setMode("register"); }} style={{ color: "var(--red)" }}>邮箱注册 →</a><span style={{ margin: "0 6px" }}>·</span><Link href="/home" style={{ color: "var(--red)" }}>以游客身份体验 →</Link></>
             ) : (
               <>已有账号？<a onClick={() => switchModeLogin()} style={{ color: "var(--red)" }}>返回登录 →</a></>
             )}
